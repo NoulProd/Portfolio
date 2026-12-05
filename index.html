@@ -776,7 +776,7 @@
     const footer = () => `
       <footer><div class="footer-inner section" style="min-height:140px;padding-top:32px;padding-bottom:32px">
         <a class="footer-brand" href="#/">NOUL PRODUCTION</a>
-        <nav class="footer-links"><a href="#/stills">Portfolio</a><a href="#/about">About</a><a href="#/services">Services</a><a href="#/contact">Contact</a></nav>
+        <nav class="footer-links"><a href="#/stills">Portfolio</a><a href="#/about">About</a><a href="#/services">Services</a><a href="#/contact">Contact</a><a href="admin.html">Admin</a></nav>
         <span class="footer-copy">&copy; 2026 NOUL PRODUCTION</span>
       </div></footer>`;
 
@@ -844,6 +844,14 @@
       return `<article class="media-card" data-lightbox="${src}" data-type="${type}" data-title="${title}">${media}<div class="media-meta"><span>${category}</span><h3>${title}</h3></div></article>`;
     }
 
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[character]);
+    }
+
+    let managedMedia = [];
+
     function pageHero(title, subtitle, image, variant = "") {
       return `<section class="page-hero${variant ? ` ${variant}` : ""}"><img src="${image}" alt="" /><div class="page-hero-inner"><p class="eyebrow">NOUL PRODUCTION</p><h1>${title}</h1><p>${subtitle}</p></div></section>`;
     }
@@ -893,13 +901,18 @@
         ["assets/images/weddings/wedding-12.jpg","WEDDINGS","Under the Flowering Arch","image","50% 34%"],
         ["assets/images/content/content-05.webp","CONTENT","Little Hands, Big Ideas","image"]
       ];
+      items.push(...managedMedia.map(item => [item.src, item.category, item.title, item.type]));
       return `${pageHero("Photography","A curated collection of moments, emotions, and stories captured through the lens.","assets/images/photographer/portrait.jpg","portfolio-page")}
       <section class="section"><div class="section-head" data-reveal><div><p class="eyebrow">NOUL PRODUCTION - Photography</p><h2 class="section-title">Selected Work</h2></div></div>
       <div class="filter-row" data-reveal><button class="filter active" data-filter="ALL">ALL</button><button class="filter" data-filter="WEDDINGS">WEDDINGS</button><button class="filter" data-filter="SHOOTING">SHOOTING</button><button class="filter" data-filter="CONTENT">CONTENT</button><button class="filter" data-filter="EVENTS">EVENTS</button></div>
       <div class="gallery" data-reveal style="margin-top:24px">${items.map(i => {
-        const media = i[3] === "video" ? `<video src="${i[0]}" muted loop playsinline preload="metadata"></video>` : `<img src="${i[0]}" alt="${i[2]}" loading="lazy" />`;
+        const src = escapeHTML(i[0]);
+        const category = escapeHTML(i[1]);
+        const title = escapeHTML(i[2]);
+        const type = escapeHTML(i[3]);
+        const media = i[3] === "video" ? `<video src="${src}" muted loop playsinline preload="metadata"></video>` : `<img src="${src}" alt="${title}" loading="lazy" />`;
         const position = i[4] ? ` style="--position:${i[4]}"` : "";
-        return `<article class="gallery-item" data-category="${i[1]}" data-lightbox="${i[0]}" data-type="${i[3]}" data-title="${i[2]}"${position}>${media}<div class="gallery-caption"><strong>${i[2]}</strong><span>${i[1]}</span></div></article>`;
+        return `<article class="gallery-item" data-category="${category}" data-lightbox="${src}" data-type="${type}" data-title="${title}"${position}>${media}<div class="gallery-caption"><strong>${title}</strong><span>${category}</span></div></article>`;
       }).join("")}</div></section>${footer()}`;
     }
 
@@ -984,7 +997,17 @@
       setupMedia();
     }
     window.addEventListener("hashchange", route);
-    route();
+    fetch("content/media.json?v=" + Date.now())
+      .then(response => {
+        if (!response.ok) throw new Error(`Could not load gallery media (${response.status}).`);
+        return response.json();
+      })
+      .then(items => {
+        if (!Array.isArray(items)) throw new Error("Gallery media file must contain a JSON array.");
+        managedMedia = items;
+      })
+      .catch(error => console.error("Could not load added portfolio media:", error))
+      .finally(() => route());
   </script>
 </body>
 </html>
